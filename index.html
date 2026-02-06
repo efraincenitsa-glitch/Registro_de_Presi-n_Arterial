@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<title>Registro de Presión Arterial</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="theme-color" content="#3498db" />
+<link rel="manifest" href="manifest.json" />
+<link rel="apple-touch-icon" href="icon-1024.png" />
+
+<style>
+  body{font-family:Arial,system-ui,-apple-system;background:#f4f6f8;padding:12px}
+  h1{text-align:center}
+  form,table,.card{background:#fff;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.1)}
+  form{padding:12px;margin-bottom:20px}
+  label{font-weight:bold;font-size:14px;margin-top:8px;display:block}
+  input,select,textarea{width:100%;padding:6px;font-size:14px;border-radius:6px;border:1px solid #ccc;margin-top:4px}
+  textarea{resize:none}
+  button{width:100%;background:#3498db;color:#fff;font-size:16px;padding:10px;border:none;border-radius:8px;margin-top:10px;cursor:pointer}
+  .btnFecha{background:#2ecc71;font-size:13px}
+  table{width:100%;border-collapse:collapse;font-size:13px;overflow:hidden}
+  th,td{padding:8px;text-align:center;border-bottom:1px solid #ddd}
+  th{background:#ecf0f1}
+  .verde{background:#d4edda}.amarillo{background:#fff3cd}.rojo{background:#f8d7da}
+  .valor{font-size:20px;font-weight:bold}
+  .borrar{background:#e74c3c;color:#fff;border:none;padding:5px 8px;border-radius:5px;cursor:pointer}
+  .card{padding:12px;margin:16px 0}
+  .chart-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap}
+  .legend{font-size:12px;color:#555}
+  .legend span{display:inline-flex;align-items:center;margin-right:12px}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
+  .canvas-wrap{position:relative;width:100%;max-width:900px;margin:0 auto}
+  canvas{width:100%;height:auto;display:block}
+  .subtle{color:#6b7785;font-size:12px;margin-top:6px}
+</style>
+</head>
+<body>
+<h1>🩺 Registro de Presión Arterial</h1>
+
+<form id="formRegistro">
+  <label>Presión sistólica (SYS, mmHg)</label>
+  <input type="number" id="sys" min="50" max="260" required />
+
+  <label>Presión diastólica (DIA, mmHg)</label>
+  <input type="number" id="dia" min="30" max="160" required />
+
+  <label>Pulso (lpm, opcional)</label>
+  <input type="number" id="pulso" min="20" max="220" />
+
+  <label>Fecha</label>
+  <input type="date" id="fecha" required />
+  <button type="button" class="btnFecha" onclick="fechaHoy()">Usar fecha de hoy</button>
+
+  <label>Hora</label>
+  <input type="time" id="hora" required />
+  <button type="button" class="btnFecha" onclick="horaActual()">Usar hora actual</button>
+
+  <label>Postura (opcional)</label>
+  <select id="postura">
+    <option value="">-- Seleccionar --</option>
+    <option>Sentado</option>
+    <option>De pie</option>
+    <option>Acostado</option>
+  </select>
+
+  <label>Ubicación del brazalete (opcional)</label>
+  <select id="ubicacion">
+    <option value="">-- Seleccionar --</option>
+    <option>Brazo</option>
+    <option>Muñeca</option>
+  </select>
+
+  <label>Lado (opcional)</label>
+  <select id="lado">
+    <option value="">-- Seleccionar --</option>
+    <option>Izquierdo</option>
+    <option>Derecho</option>
+  </select>
+
+  <label>Medicación (opcional)</label>
+  <input type="text" id="medicacion" placeholder="Nombre o tipo de fármaco" />
+
+  <label>Dosis (opcional)</label>
+  <input type="text" id="dosis" placeholder="Ej. 5 mg" />
+
+  <label>Observaciones</label>
+  <textarea id="observaciones" rows="2" placeholder="Síntomas, estrés, ejercicio, café, etc."></textarea>
+
+  <button type="submit">Guardar registro</button>
+  <div class="subtle">
+    Las categorías siguen criterios AHA (normal, elevada, HTA 1, HTA 2, crisis). Esto no sustituye la atención médica.
+  </div>
+</form>
+
+<div class="card">
+  <div class="chart-header">
+    <strong>📈 Semana (promedio diario de SYS y DIA)</strong>
+    <div class="legend">
+      <span><span class="dot" style="background:#e74c3c"></span> SYS</span>
+      <span><span class="dot" style="background:#2980b9"></span> DIA</span>
+      <span><span class="dot" style="background:#27ae60"></span> Normal</span>
+      <span><span class="dot" style="background:#f1c40f"></span> Elevada / HTA 1</span>
+      <span><span class="dot" style="background:#c0392b"></span> HTA 2 / Crisis</span>
+    </div>
+  </div>
+  <div class="canvas-wrap">
+    <canvas id="graficaSemana" width="900" height="300" aria-label="Gráfica semanal de presión arterial" role="img"></canvas>
+  </div>
+</div>
+
+<div class="card">
+  <div class="chart-header">
+    <strong>📆 Por mes (promedio mensual de SYS y DIA, Ene–Dic)</strong>
+    <div class="legend">
+      <span><span class="dot" style="background:#e74c3c"></span> SYS</span>
+      <span><span class="dot" style="background:#2980b9"></span> DIA</span>
+      <span><span class="dot" style="background:#27ae60"></span> Normal</span>
+      <span><span class="dot" style="background:#f1c40f"></span> Elevada / HTA 1</span>
+      <span><span class="dot" style="background:#c0392b"></span> HTA 2 / Crisis</span>
+    </div>
+  </div>
+  <div class="canvas-wrap">
+    <canvas id="graficaMeses" width="900" height="320" aria-label="Gráfica por mes (promedio mensual)" role="img"></canvas>
+  </div>
+</div>
+
+<table>
+  <thead>
+    <tr>
+      <th>Fecha</th><th>Hora</th><th>SYS/DIA</th><th>Pulso</th><th>Postura</th><th>Ubicación</th><th>Lado</th><th>Medicación</th><th>Dosis</th><th>Obs.</th><th></th>
+    </tr>
+  </thead>
+  <tbody id="tabla"></tbody>
+</table>
+
+<script>
+let registros = JSON.parse(localStorage.getItem("registrosPresion")) || [];
+
+function fechaHoy(){ const d=new Date(); d.setMinutes(d.getMinutes()-d.getTimezoneOffset()); fecha.value=d.toISOString().split("T")[0]; }
+function horaActual(){ const d=new Date(); hora.value=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); }
+
+function clasificacionAHA(sys,dia){
+  if(sys>=180 || dia>=120) return {claseFila:"rojo",icono:"🚨",etiqueta:"Crisis"};
+  if(sys>=140 || dia>=90) return {claseFila:"rojo",icono:"🔴",etiqueta:"HTA 2"};
+  if((sys>=130 && sys<=139) || (dia>=80 && dia<=89)) return {claseFila:"amarillo",icono:"🟡",etiqueta:"HTA 1"};
+  if((sys>=120 && sys<=129) && dia<80) return {claseFila:"amarillo",icono:"🟡",etiqueta:"Elevada"};
+  if(sys<120 && dia<80) return {claseFila:"verde",icono:"🟢",etiqueta:"Normal"};
+  if(sys<90 || dia<60) return {claseFila:"rojo",icono:"🔻",etiqueta:"Baja"};
+  return {claseFila:"amarillo",icono:"⚠️",etiqueta:"Revisar"};
+}
+
+function mostrar(){
+  const cuerpo=document.getElementById('tabla'); cuerpo.innerHTML="";
+  registros.forEach((r,i)=>{
+    const cls=clasificacionAHA(Number(r.sys),Number(r.dia));
+    cuerpo.innerHTML+=`<tr class="${cls.claseFila}"><td>${r.fecha}</td><td>${r.hora}</td><td class="valor">${cls.icono} ${r.sys}/${r.dia}</td><td>${r.pulso||""}</td><td>${r.postura||""}</td><td>${r.ubicacion||""}</td><td>${r.lado||""}</td><td>${r.medicacion||""}</td><td>${r.dosis||""}</td><td>${r.obs||""}</td><td><button class="borrar" onclick="borrar(${i})">X</button></td></tr>`;
+  });
+  dibujarGraficaSemanal();
+  dibujarGraficaPorMeses();
+}
+
+function borrar(i){ registros.splice(i,1); localStorage.setItem("registrosPresion",JSON.stringify(registros)); mostrar(); }
+
+formRegistro.addEventListener("submit", e=>{
+  e.preventDefault();
+  const data={ sys:parseInt(sys.value,10), dia:parseInt(dia.value,10), pulso:pulso.value?parseInt(pulso.value,10):"", fecha:fecha.value, hora:hora.value, postura:postura.value, ubicacion:ubicacion.value, lado:lado.value, medicacion:medicacion.value, dosis:dosis.value, obs:observaciones.value };
+  registros.push(data);
+  localStorage.setItem("registrosPresion",JSON.stringify(registros));
+  e.target.reset();
+  if(!fecha.value) fechaHoy();
+  if(!hora.value) horaActual();
+  mostrar();
+});
+
+function diaCortoES(idx){ return ["Dom","Lun","Mar","Mié","Jue","Vie","Sáb"][idx]; }
+function mesCortoES(idx){ return ["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","Dic"][idx]; }
+function promedio(nums){ if(!nums.length) return null; return Math.round(nums.reduce((a,b)=>a+b,0)/nums.length); }
+function rangoFechaUltimos7(){ const hoy=new Date(); hoy.setHours(0,0,0,0); const desde=new Date(hoy); desde.setDate(hoy.getDate()-6); const pad=n=>String(n).padStart(2,'0'); const aISO=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; return {desde,hoy,desdeISO:aISO(desde),hoyISO:aISO(hoy)}; }
+
+function dibujarGraficaSemanal(){
+  const canvas=document.getElementById('graficaSemana'); const ctx=canvas.getContext('2d'); const W=canvas.width,H=canvas.height;
+  ctx.clearRect(0,0,W,H);
+  const M={l:48,r:16,t:16,b:50}; const plotW=W-M.l-M.r, plotH=H-M.t-M.b; const Y_MIN=50,Y_MAX=200;
+  const yToPx=v=>M.t+(Y_MAX-v)*(plotH/(Y_MAX-Y_MIN)); const xToPx=idx=>M.l+(idx)*(plotW/6);
+  ctx.fillStyle="#ffffff"; ctx.fillRect(0,0,W,H);
+  function fillBand(vTop,vBottom,color){ ctx.fillStyle=color; ctx.fillRect(M.l,yToPx(vTop),plotW,yToPx(vBottom)-yToPx(vTop)); }
+  fillBand(140,200,"#fde2e0"); fillBand(120,139,"#fff5d6"); fillBand(90,119,"#e7f5eb"); fillBand(50,89,"#fde2e0");
+  ctx.strokeStyle="#9aa3ab"; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(M.l,M.t); ctx.lineTo(M.l,M.t+plotH); ctx.moveTo(M.l,M.t+plotH); ctx.lineTo(M.l+plotW,M.t+plotH); ctx.stroke();
+  ctx.fillStyle="#2c3e50"; ctx.font="12px Arial"; ctx.strokeStyle="#e1e5ea"; [60,80,100,120,140,160,180,200].forEach(t=>{ const y=yToPx(t); ctx.beginPath(); ctx.moveTo(M.l,y); ctx.lineTo(M.l+plotW,y); ctx.stroke(); ctx.fillText(String(t),8,y+4); });
+  const {desde,desdeISO,hoyISO}=rangoFechaUltimos7(); const mapaSYS={}, mapaDIA={};
+  registros.forEach(r=>{ if(r.fecha>=desdeISO && r.fecha<=hoyISO){ if(!mapaSYS[r.fecha]){ mapaSYS[r.fecha]=[]; mapaDIA[r.fecha]=[];} mapaSYS[r.fecha].push(Number(r.sys)); mapaDIA[r.fecha].push(Number(r.dia)); } });
+  const dias=[]; for(let i=0;i<7;i++){ const d=new Date(desde); d.setDate(desde.getDate()+i); const yyyy=d.getFullYear(); const mm=String(d.getMonth()+1).padStart(2,'0'); const dd=String(d.getDate()).padStart(2,'0'); const iso=`${yyyy}-${mm}-${dd}`; const etiqueta=`${diaCortoES(d.getDay())}-${mesCortoES(d.getMonth())}`; dias.push({iso, etiqueta, sAvg:promedio(mapaSYS[iso]||[]), dAvg:promedio(mapaDIA[iso]||[])}); }
+  ctx.save(); ctx.fillStyle="#2c3e50"; ctx.textAlign="right"; dias.forEach((d,i)=>{ const x=xToPx(i), y=M.t+plotH+20; ctx.save(); ctx.translate(x,y); ctx.rotate(-Math.PI/6); ctx.fillText(d.etiqueta,0,0); ctx.restore(); }); ctx.restore();
+  function serie(key,color){ ctx.lineWidth=2; ctx.beginPath(); let any=false; dias.forEach((d,i)=>{ const v=d[key]; if(v!==null){ const x=xToPx(i), y=yToPx(v); if(!any){ctx.moveTo(x,y); any=true;} else ctx.lineTo(x,y);} }); ctx.strokeStyle=color; ctx.stroke(); dias.forEach((d,i)=>{ const v=d[key]; if(v===null) return; const x=xToPx(i), y=yToPx(v); ctx.beginPath(); ctx.arc(x,y,5,0,Math.PI*2); ctx.fillStyle="#fff"; ctx.fill(); ctx.beginPath(); ctx.arc(x,y,4,0,Math.PI*2); ctx.fillStyle=color; ctx.fill(); ctx.fillStyle="#34495e"; ctx.font="11px Arial"; ctx.textAlign="center"; ctx.fillText(v+"", x, y-8); }); return any; }
+  const a=serie('sAvg','#e74c3c'); const b=serie('dAvg','#2980b9'); if(!a && !b){ ctx.fillStyle="#7f8c8d"; ctx.font="14px Arial"; ctx.textAlign="center"; ctx.fillText("Sin datos en los últimos 7 días", M.l+plotW/2, M.t+plotH/2); }
+}
+
+function dibujarGraficaPorMeses(){
+  const canvas=document.getElementById('graficaMeses'); const ctx=canvas.getContext('2d'); const W=canvas.width,H=canvas.height;
+  ctx.clearRect(0,0,W,H);
+  const M={l:48,r:16,t:16,b:50}; const plotW=W-M.l-M.r, plotH=H-M.t-M.b; const Y_MIN=50,Y_MAX=200; const yToPx=v=>M.t+(Y_MAX-v)*(plotH/(Y_MAX-Y_MIN)); const xToPx=idx=>M.l+(idx)*(plotW/11);
+  ctx.fillStyle="#ffffff"; ctx.fillRect(0,0,W,H);
+  function fillBand(vTop,vBottom,color){ ctx.fillStyle=color; ctx.fillRect(M.l,yToPx(vTop),plotW,yToPx(vBottom)-yToPx(vTop)); }
+  fillBand(140,200,"#fde2e0"); fillBand(120,139,"#fff5d6"); fillBand(90,119,"#e7f5eb"); fillBand(50,89,"#fde2e0");
+  ctx.strokeStyle="#9aa3ab"; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(M.l,M.t); ctx.lineTo(M.l,M.t+plotH); ctx.moveTo(M.l,M.t+plotH); ctx.lineTo(M.l+plotW,M.t+plotH); ctx.stroke();
+  ctx.fillStyle="#2c3e50"; ctx.font="12px Arial"; ctx.strokeStyle="#e1e5ea"; [60,80,100,120,140,160,180,200].forEach(t=>{ const y=yToPx(t); ctx.beginPath(); ctx.moveTo(M.l,y); ctx.lineTo(M.l+plotW,y); ctx.stroke(); ctx.fillText(String(t),8,y+4); });
+  const year=(new Date()).getFullYear(); const porMesSYS=Array.from({length:12},()=>[]), porMesDIA=Array.from({length:12},()=>[]);
+  registros.forEach(r=>{ const [Y,Mm]=(r.fecha||"").split("-"); if(!Y||!Mm) return; const y=parseInt(Y,10), m=parseInt(Mm,10)-1; if(y===year && m>=0 && m<12){ porMesSYS[m].push(Number(r.sys)); porMesDIA[m].push(Number(r.dia)); } });
+  const sysProms=porMesSYS.map(promedio), diaProms=porMesDIA.map(promedio);
+  ctx.save(); ctx.fillStyle="#2c3e50"; ctx.textAlign="center"; for(let i=0;i<12;i++){ const x=xToPx(i); ctx.fillText(mesCortoES(i), x, M.t+plotH+20);} ctx.restore();
+  function serie(proms,color){ ctx.lineWidth=2; ctx.beginPath(); let c=false; for(let i=0;i<12;i++){ const v=proms[i]; if(v!==null){ const x=xToPx(i), y=yToPx(v); if(!c){ctx.moveTo(x,y); c=true;} else ctx.lineTo(x,y); const barW=Math.max(6, plotW/120); ctx.fillStyle=color+"55"; ctx.fillRect(x-barW/2, y, barW, (M.t+plotH)-y); ctx.beginPath(); ctx.arc(x,y,4,0,Math.PI*2); ctx.fillStyle=color; ctx.fill(); ctx.fillStyle="#34495e"; ctx.font="11px Arial"; ctx.textAlign="center"; ctx.fillText(String(v), x, y-8);} else { const x=xToPx(i), y=yToPx(100); ctx.beginPath(); ctx.arc(x,y,3.5,0,Math.PI*2); ctx.strokeStyle="#bdc3c7"; ctx.lineWidth=1; ctx.stroke(); } } ctx.strokeStyle=color; ctx.stroke(); return proms.some(v=>v!==null); }
+  const a=serie(sysProms, '#e74c3c'); const b=serie(diaProms, '#2980b9'); if(!a && !b){ ctx.fillStyle="#7f8c8d"; ctx.font="14px Arial"; ctx.textAlign="center"; ctx.fillText(`Sin datos en ${year}`, M.l+plotW/2, M.t+plotH/2); }
+}
+
+(function initDefaults(){ if(!fecha.value) fechaHoy(); if(!hora.value) horaActual(); })();
+mostrar();
+</script>
+</body>
+</html>
