@@ -32,6 +32,19 @@
   .canvas-wrap{position:relative;width:100%;max-width:900px;margin:0 auto}
   canvas{width:100%;height:auto;display:block}
   .subtle{color:#6b7785;font-size:12px;margin-top:6px}
+  .comentarioIA{
+  text-align:left;
+  font-size:12px;
+  color:#2c3e50;
+  line-height:1.25;
+  max-width:280px;
+  white-space:normal;
+}
+.comentarioIA small{
+  color:#6b7785;
+  display:block;
+  margin-top:2px;
+}
 </style>
 </head>
 <body>
@@ -125,11 +138,22 @@
 </div>
 
 <table>
-  <thead>
-    <tr>
-      <th>Fecha</th><th>Hora</th><th>SYS/DIA</th><th>Pulso</th><th>Postura</th><th>Ubicación</th><th>Lado</th><th>Medicación</th><th>Dosis</th><th>Obs.</th><th></th>
-    </tr>
-  </thead>
+<thead>
+  <tr>
+    <th>Fecha</th>
+    <th>Hora</th>
+    <th>SYS/DIA</th>
+    <th>Pulso</th>
+    <th>Postura</th>
+    <th>Ubicación</th>
+    <th>Lado</th>
+    <th>Medicación</th>
+    <th>Dosis</th>
+    <th>Obs.</th>
+    <th>Comentario IA</th>
+    <th></th>
+  </tr>
+</thead>
   <tbody id="tabla"></tbody>
 </table>
 
@@ -149,26 +173,141 @@ function clasificacionAHA(sys,dia){
   return {claseFila:"amarillo",icono:"⚠️",etiqueta:"Revisar"};
 }
 
+function tendenciaTexto(actual, anterior){
+  if (anterior == null) return "";
+  const delta = actual - anterior;
+  if (Math.abs(delta) <= 4) return "≈ estable";
+  return delta > 0 ? `↑ +${delta}` : `↓ ${delta}`;
+}
+
+// “IA” = reglas + contexto (clasificación + pulso + tendencia)
+function comentarioIA(r, anterior){
+  const sys = Number(r.sys), dia = Number(r.dia);
+  const pul = r.pulso !== "" && r.pulso != null ? Number(r.pulso) : null;
+  const cls = clasificacionAHA(sys, dia);
+
+  let base = "";
+  let tips = "";
+
+  switch (cls.etiqueta) {
+    case "Normal":
+      base = "🟢 Dentro de rango normal.";
+      tips = "Mantén hábitos: sal moderada, actividad y buen sueño.";
+      break;
+    case "Elevada":
+      base = "🟡 Presión elevada (no es HTA, pero vigilar).";
+      tips = "Repite toma en reposo. Evita café/estrés previo.";
+      break;
+    case "HTA 1":
+      base = "🟡 Hipertensión etapa 1.";
+      tips = "Repite 2 tomas (1–2 min). Si se repite varios días, consulta.";
+      break;
+    case "HTA 2":
+      base = "🔴 Hipertensión etapa 2.";
+      tips = "Repite toma tras 5 min de reposo. Si es frecuente, consulta pronta.";
+      break;
+    case "Crisis":
+      base = "🚨 Crisis hipertensiva (valor muy alto).";
+      tips = "Si hay dolor de pecho, falta de aire, debilidad, visión borrosa: urgencias.";
+      break;
+    case "Baja":
+      base = "🔻 Presión baja (si hay síntomas, atención).";
+      tips = "Hidrátate y revisa síntomas (mareo/desmayo).";
+      break;
+    default:
+      base = "⚠️ Lectura atípica, conviene repetir en reposo.";
+      tips = "Verifica brazalete y postura. Repite en 5 min.";
+  }
+
+  // Tendencia vs toma anterior
+  const tSys = tendenciaTexto(sys, anterior ? Number(anterior.sys) : null);
+  const tDia = tendenciaTexto(dia, anterior ? Number(anterior.dia) : null);
+  const trend = anterior ? `Tendencia vs anterior: SYS ${tSys}, DIA ${tDia}.` : "";
+
+  // Contexto de pulso
+  let pulsoTxt = "";
+  if (pul != null){
+    if (pul >= 110) pulsoTxt = "Pulso alto; descansa y repite.";
+    else if (pul < 50) pulsoTxt = "Pulso bajo; observa síntomas.";
+  }
+
+  // Contexto postura/ubicación (si el usuario lo llenó)
+  let contexto = "";
+  if (r.postura || r.ubicacion || r.lado){
+    contexto = `Contexto: ${[r.postura, r.ubicacion, r.lado].filter(Boolean).join(", ")}.`;
+  }
+
+  // Resumen final
+  return `${base} ${tips} ${pulsoTxt} ${trend} ${contexto}`.trim();
+}
+
 function mostrar(){
-  const cuerpo=document.getElementById('tabla'); cuerpo.innerHTML="";
-  registros.forEach((r,i)=>{
-    const cls=clasificacionAHA(Number(r.sys),Number(r.dia));
-    cuerpo.innerHTML+=`<tr class="${cls.claseFila}"><td>${r.fecha}</td><td>${r.hora}</td><td class="valor">${cls.icono} ${r.sys}/${r.dia}</td><td>${r.pulso||""}</td><td>${r.postura||""}</td><td>${r.ubicacion||""}</td><td>${r.lado||""}</td><td>${r.medicacion||""}</td><td>${r.dosis||""}</td><td>${r.obs||""}</td><td><button class="borrar" onclick="borrar(${i})">X</button></td></tr>`;
+  const cuerpo = document.getElementById('tabla');
+  cuerpo.innerHTML = "";
+
+  registros.forEach((r, i) => {
+    const cls = clasificacionAHA(Number(r.sys), Number(r.dia));
+
+    // ✅ toma anterior (para tendencia)
+    const anterior = registros[i - 1] || null;
+
+    // ✅ comentario “IA”
+    const ia = (r.ia || comentarioIA(r, anterior));
+
+    cuerpo.innerHTML += `
+      <tr class="${cls.claseFila}">
+        <td>${r.fecha}</td>
+        <td>${r.hora}</td>
+        <td class="valor">${cls.icono} ${r.sys}/${r.dia}</td>
+        <td>${r.pulso || ""}</td>
+        <td>${r.postura || ""}</td>
+        <td>${r.ubicacion || ""}</td>
+        <td>${r.lado || ""}</td>
+        <td>${r.medicacion || ""}</td>
+        <td>${r.dosis || ""}</td>
+        <td>${r.obs || ""}</td>
+
+        <!-- ✅ NUEVA COLUMNA: Comentario IA -->
+        <td class="comentarioIA">${ia}</td>
+
+        <td><button class="borrar" onclick="borrar(${i})">X</button></td>
+      </tr>`;
   });
+
   dibujarGraficaSemanal();
   dibujarGraficaPorMeses();
 }
 
 function borrar(i){ registros.splice(i,1); localStorage.setItem("registrosPresion",JSON.stringify(registros)); mostrar(); }
 
-formRegistro.addEventListener("submit", e=>{
+formRegistro.addEventListener("submit", e => {
   e.preventDefault();
-  const data={ sys:parseInt(sys.value,10), dia:parseInt(dia.value,10), pulso:pulso.value?parseInt(pulso.value,10):"", fecha:fecha.value, hora:hora.value, postura:postura.value, ubicacion:ubicacion.value, lado:lado.value, medicacion:medicacion.value, dosis:dosis.value, obs:observaciones.value };
+
+  const data = {
+    sys: parseInt(sys.value, 10),
+    dia: parseInt(dia.value, 10),
+    pulso: pulso.value ? parseInt(pulso.value, 10) : "",
+    fecha: fecha.value,
+    hora: hora.value,
+    postura: postura.value,
+    ubicacion: ubicacion.value,
+    lado: lado.value,
+    medicacion: medicacion.value,
+    dosis: dosis.value,
+    obs: observaciones.value
+  };
+
+  // ✅ OPCIÓN 4: guarda comentario IA en el registro (usa el registro anterior para tendencia)
+  const anterior = registros[registros.length - 1] || null;
+  data.ia = comentarioIA(data, anterior);
+
   registros.push(data);
-  localStorage.setItem("registrosPresion",JSON.stringify(registros));
+  localStorage.setItem("registrosPresion", JSON.stringify(registros));
+
   e.target.reset();
-  if(!fecha.value) fechaHoy();
-  if(!hora.value) horaActual();
+  if (!fecha.value) fechaHoy();
+  if (!hora.value) horaActual();
+
   mostrar();
 });
 
